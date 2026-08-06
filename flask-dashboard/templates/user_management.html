@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}User Management - Admin{% endblock %}
+{% block content %}
+<nav class="navbar navbar-expand-lg navbar-dark" style="background: linear-gradient(135deg, #054e54 0%, #0d7e83 100%);">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/"><i class="fas fa-shield-alt"></i> Honeypot Security</a>
+        <div class="navbar-nav ms-auto">
+            <a href="/admin" class="nav-link">Dashboard</a>
+            <a href="/admin/users" class="nav-link active">Users</a>
+            <span class="nav-text" style="color: #d4a574; font-weight: 600; margin: 0 1rem;">
+                <i class="fas fa-crown"></i> {{ user.username }}
+            </span>
+            <a href="/logout" class="nav-link"><i class="fas fa-sign-out-alt"></i></a>
+        </div>
+    </div>
+</nav>
+
+<div class="container-fluid py-4">
+    <h2><i class="fas fa-users"></i> User Management</h2>
+    <p class="text-muted">Add or remove SOC Analyst accounts</p>
+
+    <!-- Create User Form -->
+    <div class="card mb-4">
+        <div class="card-header" style="background: linear-gradient(135deg, #054e54 0%, #0d7e83 100%); color: #fff;">
+            <h5 class="mb-0"><i class="fas fa-user-plus"></i> Create New Analyst</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-4">
+                    <input type="text" class="form-control mb-2" id="newUsername" placeholder="Username" required>
+                </div>
+                <div class="col-md-4">
+                    <input type="password" class="form-control mb-2" id="newPassword" placeholder="Password (min 8 chars)" required>
+                </div>
+                <div class="col-md-4">
+                    <button class="btn btn-primary w-100" onclick="createUser()">
+                        <i class="fas fa-plus"></i> Add User
+                    </button>
+                </div>
+            </div>
+            <div id="createStatus" class="mt-3"></div>
+        </div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="card">
+        <div class="card-header" style="background: linear-gradient(135deg, #054e54 0%, #0d7e83 100%); color: #fff;">
+            <h5 class="mb-0"><i class="fas fa-list"></i> Active Users</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead style="background: #054e54; color: #fff;">
+                        <tr>
+                            <th>User ID</th>
+                            <th>Username</th>
+                            <th>Role</th>
+                            <th>Created</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in users %}
+                        <tr id="user-row-{{ u.user_id }}">
+                            <td><strong>#{{ u.user_id }}</strong></td>
+                            <td>{{ u.username }}</td>
+                            <td>
+                                {% if u.user_role == 'security_admin' %}
+                                <span class="badge" style="background: #d4a574; color: #000;">Admin</span>
+                                {% else %}
+                                <span class="badge" style="background: #0d7e83;">SOC Analyst</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ u.created_at }}</td>
+                            <td>
+                                {% if u.user_role != 'security_admin' %}
+                                <button class="btn btn-sm btn-danger" onclick="deleteUser({{ u.user_id }}, '{{ u.username }}')">
+                                    <i class="fas fa-trash"></i> Delete
+                                </button>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function createUser() {
+    const username = document.getElementById('newUsername').value.trim();
+    const password = document.getElementById('newPassword').value;
+    
+    if (!username || !password) {
+        alert('Please fill in all fields');
+        return;
+    }
+    
+    if (password.length < 8) {
+        alert('Password must be at least 8 characters');
+        return;
+    }
+    
+    fetch('/api/users/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) {
+            document.getElementById('createStatus').innerHTML = '<div class="alert alert-success">' + d.message + '</div>';
+            document.getElementById('newUsername').value = '';
+            document.getElementById('newPassword').value = '';
+            setTimeout(() => location.reload(), 1500);
+        } else {
+            document.getElementById('createStatus').innerHTML = '<div class="alert alert-danger">' + d.error + '</div>';
+        }
+    });
+}
+
+function deleteUser(userId, username) {
+    if (!confirm('Delete user "' + username + '"? This cannot be undone.')) return;
+    
+    fetch('/api/users/delete/' + userId, { method: 'DELETE' })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) {
+            document.getElementById('user-row-' + userId).remove();
+            alert('User deleted successfully');
+        } else {
+            alert('Error: ' + d.error);
+        }
+    });
+}
+</script>
+{% endblock %}

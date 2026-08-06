@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  cowrie:
+    image: cowrie/cowrie:latest
+    container_name: cowrie
+    restart: unless-stopped
+    ports:
+      - "2222:2222"
+      - "2223:2223"
+    volumes:
+      - ./cowrie/logs:/var/log/cowrie
+      - ./cowrie/etc/userdb.txt:/cowrie/cowrie-git/etc/userdb.txt:ro
+    networks:
+      honeypot-net:
+        ipv4_address: 172.20.0.2
+
+  opencanary:
+    image: thinkst/opencanary:latest
+    container_name: opencanary
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "21:21"
+      - "3306:3306"
+    volumes:
+      - opencanary-logs:/var/log/opencanary
+      - ./opencanary-config/opencanary.conf:/etc/opencanaryd/opencanary.conf
+    networks:
+      honeypot-net:
+        ipv4_address: 172.20.0.3
+
+  services:
+    build: ./python-services
+    container_name: python-services
+    restart: unless-stopped
+    volumes:
+      - ./cowrie/logs:/var/log/cowrie:ro
+      - opencanary-logs:/var/log/opencanary:ro
+      - ./opencanary-logs-text:/var/log/opencanary_text:ro
+      - db-data:/app/db
+    networks:
+      honeypot-net:
+        ipv4_address: 172.20.0.4
+    environment:
+      env_file:
+      - .env
+    depends_on:
+      - cowrie
+      - opencanary
+
+  dashboard:
+    build: ./flask-dashboard
+    container_name: flask-dashboard
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    volumes:
+      - db-data:/app/db
+    networks:
+      honeypot-net:
+        ipv4_address: 172.20.0.5
+    depends_on:
+      - cowrie
+      - opencanary
+      - services
+
+volumes:
+  db-data:
+  opencanary-logs:
+
+networks:
+  honeypot-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24

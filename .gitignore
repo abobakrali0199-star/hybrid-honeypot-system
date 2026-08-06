@@ -1,0 +1,7 @@
+.env
+*.db
+*.log
+__pycache__/
+*.pyc
+cowrie/logs/
+opencanary-logs-text/

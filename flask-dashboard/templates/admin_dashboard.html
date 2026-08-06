@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard - Honeypot Security{% endblock %}
+{% block content %}
+<nav class="navbar navbar-expand-lg navbar-dark" style="background: linear-gradient(135deg, #054e54 0%, #0d7e83 100%);">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/"><i class="fas fa-shield-alt"></i> Honeypot Security</a>
+        <div class="navbar-nav ms-auto">
+            <a href="/admin" class="nav-link active"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+            <a href="/admin/users" class="nav-link"><i class="fas fa-users-cog"></i> Users</a>
+            <span class="nav-text" style="color: #d4a574; font-weight: 600; margin: 0 1rem;">
+                <i class="fas fa-user-shield"></i> {{ user.username }} - Admin
+            </span>
+            <a href="/logout" class="nav-link"><i class="fas fa-sign-out-alt"></i></a>
+        </div>
+    </div>
+</nav>
+
+<div class="container-fluid py-4">
+    <h2><i class="fas fa-tachometer-alt"></i> Security Admin Dashboard</h2>
+    <p class="text-muted">Full system overview and management</p>
+
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card"><div class="card-body">
+                <h5 style="color: #0d7e83; font-weight: 700;">{{ total_logs }}</h5>
+                <p class="text-muted mb-0">Total Attack Logs</p>
+            </div></div>
+        </div>
+        <div class="col-md-3">
+            <div class="card"><div class="card-body">
+                <h5 style="color: #0d7e83; font-weight: 700;">{{ unique_attackers }}</h5>
+                <p class="text-muted mb-0">Unique Attackers</p>
+            </div></div>
+        </div>
+        <div class="col-md-3">
+            <div class="card"><div class="card-body">
+                <h5 style="color: #0d7e83; font-weight: 700;">{{ total_users }}</h5>
+                <p class="text-muted mb-0">System Users</p>
+            </div></div>
+        </div>
+        <div class="col-md-3">
+            <div class="card"><div class="card-body">
+                <h5 style="color: #d4a574; font-weight: 700;">
+                    🐚 Cowrie: {{ honeypot_breakdown.get('cowrie', 0) }} &nbsp;|&nbsp; 🛡️ OpenCanary: {{ honeypot_breakdown.get('opencanary', 0) }}
+                </h5>
+                <p class="text-muted mb-0">Honeypot Breakdown</p>
+            </div></div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header" style="background: linear-gradient(135deg, #054e54 0%, #0d7e83 100%); color: #fff;">
+            <h5 class="mb-0"><i class="fas fa-list"></i> Recent Attack Records</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table mb-0">
+                    <thead style="background: #054e54; color: #fff;">
+                        <tr>
+                            <th>Log ID</th><th>Honeypot</th><th>Attacker IP</th>
+                            <th>Attack Type</th><th>Port</th><th>Timestamp</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for attack in recent_attacks %}
+                        <tr>
+                            <td><strong>#{{ attack.log_id }}</strong></td>
+                            <td>
+                                {% if attack.source_honeypot == 'cowrie' %}
+                                    <span class="badge" style="background:#0d7e83;">🐚 Cowrie</span>
+                                {% elif attack.source_honeypot == 'opencanary' %}
+                                    <span class="badge" style="background:#d4a574;">🛡️ OpenCanary</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ attack.source_honeypot }}</span>
+                                {% endif %}
+                            </td>
+                            <td><code>{{ attack.attacker_ip }}</code></td>
+                            <td><span class="badge" style="background: #dc3545;">{{ attack.attack_type }}</span></td>
+                            <td>{{ attack.target_port or '-' }}</td>
+                            <td>{{ attack.timestamp }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">No attack logs recorded yet</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shell Sessions & Commands -->
+    <div class="card mb-4">
+        <div class="card-header" style="background: linear-gradient(135deg, #054e54 0%, #0d7e83 100%); color: #fff;">
+            <h5 class="mb-0"><i class="fas fa-terminal"></i> Captured Shell Sessions & Commands</h5>
+        </div>
+        <div class="card-body">
+            {% if shell_sessions %}
+                {% for s in shell_sessions %}
+                <div class="card mb-3" style="border-left: 4px solid #d4a574;">
+                    <div class="card-body py-2">
+                        <div class="d-flex justify-content-between flex-wrap">
+                            <div>
+                                <strong>Session #{{ s.session_id }}</strong> &nbsp;
+                                <code>{{ s.attacker_ip }}</code> &nbsp;
+                                <span class="badge bg-secondary">{{ s.username_used }}</span> &nbsp;
+                                <span class="text-muted small">{{ s.start_time[:19] if s.start_time else 'N/A' }}</span>
+                            </div>
+                            <span class="badge" style="background:#0d7e83;">{{ s.commands|length }} command(s)</span>
+                        </div>
+                        {% if s.commands %}
+                        <table class="table table-sm mt-2 mb-0">
+                            <tbody>
+                                {% for c in s.commands %}
+                                <tr>
+                                    <td style="width:30px;"><i class="fas fa-angle-right text-muted"></i></td>
+                                    <td><code>{{ c.command_text }}</code></td>
+                                    <td class="text-muted small text-end">{{ c.timestamp[11:19] }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                        {% else %}
+                        <p class="text-muted small mb-0 mt-2">No commands recorded for this session.</p>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-muted text-center py-3 mb-0">No shell sessions captured yet.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body text-center">
+            <a href="/admin/users" class="btn btn-primary"><i class="fas fa-users-cog"></i> Manage Users</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
